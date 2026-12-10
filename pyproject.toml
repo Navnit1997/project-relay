@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "project-relay"
+version = "0.1.0"
+description = "Multi-tenant multi-agent support desk with PostgreSQL RLS, pgvector retrieval, deterministic safety checks, and human-in-the-loop approval."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = [
+  "httpx>=0.27.0",
+  "pgvector>=0.3.2",
+  "psycopg[binary]>=3.2.0",
+  "pydantic>=2.7.0",
+  "python-dotenv>=1.0.1",
+  "typer>=0.12.3",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.2.0",
+]
+
+[project.scripts]
+relay = "relay.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/relay"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
