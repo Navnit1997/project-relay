@@ -2,11 +2,13 @@ SHELL := /bin/bash
 UV ?= uv
 RUNS ?= 5
 INBOX ?= data/northwind/tickets.jsonl
+export PYTHONPATH := src
 
 .PHONY: setup up down migrate seed demo run eval test clean
 
 setup:
 	$(UV) sync --extra dev
+	@if command -v chflags >/dev/null 2>&1; then chflags nohidden .venv/lib/*/site-packages/*.pth 2>/dev/null || true; fi
 
 up:
 	docker compose up -d --wait
