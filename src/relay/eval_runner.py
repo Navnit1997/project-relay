@@ -65,6 +65,7 @@ def run_evaluation(
                 temperature=0.0,
                 seed=settings.ollama_seed,
                 draft_enabled=False,
+                persist=False,
             )
             records.append(rec)
             actions_by_ticket[ticket.id].append(rec.action)

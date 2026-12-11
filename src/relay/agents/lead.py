@@ -67,18 +67,21 @@ class LeadAgent:
         temperature: float = 0.0,
         seed: Optional[int] = None,
         draft_enabled: bool = True,
+        persist: bool = True,
     ) -> DecisionRecord:
         if ticket.tenant not in ALLOWED_TENANTS:
-            self.store.log_rejected_tenant(
-                ticket_id=ticket.id,
-                tenant=ticket.tenant,
-                reason="Unknown tenant rejected (fail-closed)",
-                raw_payload=ticket.model_dump(),
-            )
+            if persist:
+                self.store.log_rejected_tenant(
+                    ticket_id=ticket.id,
+                    tenant=ticket.tenant,
+                    reason="Unknown tenant rejected (fail-closed)",
+                    raw_payload=ticket.model_dump(),
+                )
             raise UnknownTenantError(f"Rejected ticket '{ticket.id}' for unknown tenant '{ticket.tenant}'.")
 
         t0 = time.perf_counter()
-        self.store.upsert_ticket(ticket)
+        if persist:
+            self.store.upsert_ticket(ticket)
 
         category: Category = "other"
         priority: Priority = "normal"
@@ -175,27 +178,28 @@ class LeadAgent:
             latency_ms=latency_ms,
         )
 
-        self.store.upsert_decision(decision, idempotency_key=f"{ticket.tenant}:{ticket.id}")
-        self.store.record_audit(
-            tenant=ticket.tenant,
-            ticket_id=ticket.id,
-            actor="lead_agent",
-            event_type="decision_created",
-            from_status=None,
-            to_status=status,
-            reason=case_reason,
-            metadata={"run_id": run_id, "action": action, "injection_detected": injection_detected},
-        )
-
-        if status == "escalated":
-            self.store.upsert_case(
+        if persist:
+            self.store.upsert_decision(decision, idempotency_key=f"{ticket.tenant}:{ticket.id}")
+            self.store.record_audit(
                 tenant=ticket.tenant,
                 ticket_id=ticket.id,
-                owner=case_owner,
-                severity=priority,
-                reason=case_reason or f"Escalated ({category})",
-                source=case_source,
+                actor="lead_agent",
+                event_type="decision_created",
+                from_status=None,
+                to_status=status,
+                reason=case_reason,
+                metadata={"run_id": run_id, "action": action, "injection_detected": injection_detected},
             )
+
+            if status == "escalated":
+                self.store.upsert_case(
+                    tenant=ticket.tenant,
+                    ticket_id=ticket.id,
+                    owner=case_owner,
+                    severity=priority,
+                    reason=case_reason or f"Escalated ({category})",
+                    source=case_source,
+                )
 
         return decision
 

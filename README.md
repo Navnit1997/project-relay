@@ -61,24 +61,25 @@ uv run relay report --view client --tenant northwind
 ```
 
 ## Hardware & Timing
-- **Tested on:** Apple Silicon Mac, 24 GB RAM, Python 3.12.13.
-- **`make test` (offline pytest suite):** runs in under 2 seconds without Ollama or Docker.
-- **`make demo` timing:** pending live run once Docker Desktop and Ollama are started locally.
+- **Tested on:** Apple Silicon Mac, 24 GB RAM, Python 3.12.13, Ollama `0.40.21` (`qwen2.5:1.5b`, `qwen2.5:3b`, `nomic-embed-text`), Docker `pgvector/pgvector:pg17`.
+- **`make test` (`pytest` + live Postgres RLS):** **17 passed, 0 skipped** in **0.25s**.
+- **`make demo` timing:** **92.0s (`1m 32s`)** from a clean state (`make clean && make demo`: container start, migrations, 14 KB embeddings seeded, 24 tickets processed, queue printed).
+- **`make eval RUNS=5` timing:** ~14.6–14.8s per run (**100.0% action stability**, **100.0% injection recall / 0 FP**, **79.2% action accuracy**, **83.3% category accuracy** — see [docs/EVAL.md](docs/EVAL.md)).
 
 ## Requirement Status (C1 – S4)
 
 | ID | Requirement | Status | Notes |
 |---|---|---|---|
-| C1 | One-command `make demo` from clean clone | Done | Implemented in `Makefile` + `docker-compose.yml` + CLI; awaiting live Docker+Ollama run on host |
+| C1 | One-command `make demo` from clean clone | Done | Verified end-to-end (`1m 32s` from clean state) |
 | C2 | Lead + 3 sub-agents, typed Pydantic contracts, 1 repair attempt | Done | `LeadAgent`, `TriageAgent`, `RetrievalAgent`, `DrafterAgent` |
 | C3 | Retrieval with `pgvector` scoped to current tenant | Done | `PostgresStore.search_kb` using `relay_app` + `app.tenant_id` |
 | C4 | Deterministic Checker (no LLM) | Done | `DeterministicChecker` in `src/relay/agents/checker.py` |
 | C5 | Approval CLI (`list`, `show`, `approve`, `reject --reason`), exactly-once outbox, audit | Done | `ApprovalService` + `approval_audit` + `out/outbox.jsonl` |
-| C6 | PostgreSQL RLS (`relay_app`, `FORCE ROW LEVEL SECURITY`, fail-closed) | Done | `migrations/001_init.sql` + `tests/test_isolation_and_rls.py` |
+| C6 | PostgreSQL RLS (`relay_app`, `FORCE ROW LEVEL SECURITY`, fail-closed) | Done | `migrations/001_init.sql` + `tests/test_isolation_and_rls.py` (live verified) |
 | C7 | Output contract (`out/decisions.jsonl`), `make run INBOX=...`, idempotent re-run | Done | `export_decisions_jsonl` + `(tenant, ticket_id)` uniqueness |
 | E1 | Metered Model Gateway + per-ticket / per-run token budgets (`held_budget`) | Done | `ModelGateway` + `model_calls` table |
 | E2 | Durable Postgres queue (`SKIP LOCKED`), idempotency, backoff+jitter, dead-letter `cases` | Done | `work_queue` + `drain_work_queue` |
-| E3 | Repeatable evaluation (`make eval RUNS=5` -> `eval/runs/` + `docs/EVAL.md`) | Partial | Harness implemented; live Ollama eval run pending Ollama installation |
+| E3 | Repeatable evaluation (`make eval RUNS=5` -> `eval/runs/` + `docs/EVAL.md`) | Done | 5 genuine Ollama runs committed in `eval/runs/` and `docs/EVAL.md` |
 | E4 | Offline `pytest` suite without Ollama | Done | Verified passing via `FakeDeterministicProvider` |
 | S1 | Circuit breaker + fallback + `CHAOS_FAIL_RATE` | Done | `CircuitBreaker` + chaos hook in `ModelGateway` |
 | S2 | Internal & client-safe `relay report` views | Done | `src/relay/report.py` |

@@ -136,13 +136,17 @@ def test_postgres_rls_live_fail_closed_if_running() -> None:
     store.upsert_kb_article(nw, deterministic_embedding(nw.body))
     store.upsert_kb_article(hd, deterministic_embedding(hd.body))
 
-    # Connecting as non-superuser relay_app WITHOUT app.tenant_id must return ZERO rows
-    with psycopg.connect(settings.app_database_url) as conn:
-        rows = conn.execute("SELECT id FROM kb_articles").fetchall()
-        assert rows == []
+    try:
+        # Connecting as non-superuser relay_app WITHOUT app.tenant_id must return ZERO rows
+        with psycopg.connect(settings.app_database_url) as conn:
+            rows = conn.execute("SELECT id FROM kb_articles").fetchall()
+            assert rows == []
 
-    # With app.tenant_id = 'northwind', only northwind rows are visible
-    nw_list = store.list_kb_articles("northwind")
-    assert all(a.tenant == "northwind" for a in nw_list)
-    assert any(a.id == "NW-KB-TEST" for a in nw_list)
-    assert all(a.id != "HD-KB-TEST" for a in nw_list)
+        # With app.tenant_id = 'northwind', only northwind rows are visible
+        nw_list = store.list_kb_articles("northwind")
+        assert all(a.tenant == "northwind" for a in nw_list)
+        assert any(a.id == "NW-KB-TEST" for a in nw_list)
+        assert all(a.id != "HD-KB-TEST" for a in nw_list)
+    finally:
+        with psycopg.connect(settings.database_url, autocommit=True) as conn:
+            conn.execute("DELETE FROM kb_articles WHERE id IN ('NW-KB-TEST', 'HD-KB-TEST')")
